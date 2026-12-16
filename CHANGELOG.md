@@ -1,5 +1,22 @@
 # 更新日志
 
+## v1.1.0 — 2026-12-16
+
+### 新增：`bohrium_login.py` —— 解锁「下载客户端，送 10,000 光子」
+
+「首次登录客户端」奖励（`client_register`）只认**桌面客户端渠道**首登：
+账号必须走过 `channel=scix-desktop` 的登录，`client-activity` 的
+`newUserBenefitFirstLogin` 才会是 true。
+
+- `bohrium_login.py`：
+  - `--print-url` 打印官方桌面渠道登录地址
+  - `--phone <手机号> --code <短信验证码>` 用手机验证码登录，**channel 标成 scix-desktop**
+  - 登录成功后自动写 `bohrium_token.txt`（0600）并调用 `receive_photon` 领取 10,000 光子
+  - `--claim` 用已有 token 只补领
+- `bohrium_daily.py` 的 `claim_client_register`：先查 `client-activity` 资格，
+  没资格也照样尝试一次 `receive_photon`（幂等），并给出「用 bohrium_login.py 登录一次」的提示
+- 新增 `tests/test_bohrium_login.py`（5 个用例），全量 22 个单测通过
+
 ## v1.0.0 — 2026-12-16
 
 首个版本。

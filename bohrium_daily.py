@@ -10,8 +10,10 @@ Bohrium Daily — 玻尔每日任务 / 光子领取脚本
    · 社区每日任务 5 项：Web 端 / 客户端 / 文献阅读 / 学术写作 / App 端
      （GET /api/plaza/tasks → 未领取先 claim → 未完成发 query-events 点亮 → 回读确认）
    · 客户端任务回退：SciX 客户端通道发一条极短对话（X-SciX-Runtime: client）
-   · 顺带奖励：学术写作升级赠送 20000 光子、桌面客户端注册赠送 10000 光子、
+   · 顺带奖励：学术写作升级赠送 20000 光子、「首次登录客户端」10000 光子、
      新手任务核验上报、被邀请人邀请进度补齐
+     （10000 光子要求账号走过桌面客户端渠道首登 —— 用 bohrium_login.py 以
+      channel=scix-desktop 登录一次即可解锁）
    · 查询：光子余额 / 会员到期 / 邀请进度 / 今日任务状态
 
 🚀 使用方法（青龙面板三步）
@@ -58,7 +60,7 @@ except ImportError:  # pragma: no cover
     print("缺少依赖 requests：pip install requests")
     sys.exit(1)
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 WEB = "https://www.bohrium.com"
 PORTAL = "https://coding-plan.dp.tech/portal-api"
@@ -307,25 +309,36 @@ def claim_academic_writing(s, token):
 
 
 def claim_client_register(s, token):
-    """桌面客户端注册赠送 10000 光子。"""
+    """「首次登录客户端」10,000 光子（client_register，幂等）。
+
+    资格看 client-activity 的 newUserBenefitFirstLogin —— 账号必须走过
+    桌面客户端渠道（channel=scix-desktop）的首登；没走过时也照样尝试一次
+    receive_photon（幂等，服务端放行就领、不放行给提示）。
+    """
+    eligible = None
     try:
         r = s.get(WEB + "/bohrapi/v1/sigma-search/api/v1/scix/membership/client-activity?channel=scix-desktop",
                   headers=web_headers(token), timeout=20)
         j = _json(r)
-        if r.status_code != 200 or j.get("code") != 0:
-            return ("skip", "")
-        data = j.get("data") or {}
-        if data.get("hasOldActivityLogin") is True or data.get("newUserBenefitFirstLogin") is not True:
-            return ("ineligible", "")
+        if r.status_code == 200 and j.get("code") == 0:
+            data = j.get("data") or {}
+            eligible = bool(data.get("newUserBenefitFirstLogin")) and not data.get("hasOldActivityLogin")
+    except Exception:
+        pass
+    try:
         r2 = s.post(WEB + "/platform-gateway/v1/membership/receive_photon",
                     json={"eventSubject": "client_register"},
                     headers=web_headers(token, {"content-type": "application/json"}), timeout=20)
         j2 = _json(r2)
         if r2.status_code == 200 and j2.get("code") == 0:
-            return ("received", "客户端注册赠送 +10000")
+            return ("received", "客户端首次登录赠送 +10000")
         if j2.get("code") == 100001:
             return ("done", "")
-        return ("failed", "客户端注册赠送失败")
+        if eligible is False:
+            return ("ineligible",
+                    "未走桌面客户端渠道首登（用 bohrium_login.py 以 scix-desktop 登录一次再领）")
+        msg = (j2.get("error") or {}).get("msg") or j2.get("msg") or ""
+        return ("failed", "客户端注册赠送失败 %s" % redact(msg, 60))
     except Exception as e:
         return ("failed", "客户端注册赠送异常 %s" % redact(e, 60))
 
@@ -567,7 +580,7 @@ def run_rewards(s, token, log, dry_run=False):
     out["client_register"] = cr
     if cr[0] == "received":
         log("   🎁 " + cr[1])
-    elif cr[0] == "failed":
+    elif cr[0] in ("failed", "ineligible"):
         log("   ⚠️ " + cr[1])
     nv = check_novice_tasks(s, token)
     out["novice"] = nv

@@ -2,7 +2,7 @@
 
 **玻尔（Bohrium）每日任务 / 光子领取脚本 · 多账号 · 青龙友好 · 自动续期**
 
-> 当前版本：**v1.0.0**（2026-12-16） · 每日 5 项社区任务 + 4 类顺带奖励 + 光子查询
+> 当前版本：**v1.1.0**（2026-12-16） · 每日 5 项社区任务 + 4 类顺带奖励 + 光子查询 + 客户端首登解锁 10,000 光子
 
 ---
 
@@ -13,7 +13,7 @@
 | 类别 | 内容 |
 |---|---|
 | 📋 **每日任务 5 项** | Web 端 / 客户端 / 文献阅读 / 学术写作 / App 端 |
-| 🎁 **顺带奖励** | 学术写作升级赠送 20000 光子、桌面客户端注册赠送 10000 光子、新手任务核验、被邀请人邀请进度补齐 |
+| 🎁 **顺带奖励** | 学术写作升级赠送 20000 光子、「下载客户端送 10,000 光子」（首次登录客户端）、新手任务核验、被邀请人邀请进度补齐 |
 | 💰 **查询** | 光子余额 / 会员到期 / 邀请进度 / 今日任务状态 |
 | 🔄 **自动续期** | 门户 JWT 快到期时自动调 `refresh_token` 续期并写入状态文件 |
 | 🔐 **脱敏日志** | 所有日志不打印完整 token（统一 `[token]`） |
@@ -67,6 +67,27 @@ brmToken=eyJhbGciOi...; other=1   # 整段 Cookie
 | `BOHRIUM_TOKENS` | ✅ | 账号令牌，每行一个（支持换行 / `@` 分隔；纯 JWT / Cookie / `备注:token`） |
 | `BOHRIUM_STATE_DIR` | ⬜ | 状态目录（默认 `~/.bohrium-daily`），自动续期的新 token 写在这里 |
 
+
+## 📥 解锁「下载客户端，送 10,000 光子」
+
+这项奖励（接口 `client_register`）只认**桌面客户端渠道**的首登 ——
+账号必须走过 `channel=scix-desktop` 的登录，`client-activity` 的
+`newUserBenefitFirstLogin` 才会变成 true，之后 `receive_photon` 才给 10,000 光子。
+
+用 `bohrium_login.py` 走一次桌面渠道登录即可解锁：
+
+```bash
+python bohrium_login.py --print-url          # 看官方登录地址（只用来收短信验证码）
+python bohrium_login.py --phone <手机号> --code 123456
+# → 登录（channel=scix-desktop）→ 写 bohrium_token.txt → 自动领 10,000 光子
+
+python bohrium_login.py --claim              # 已有 token，只补领
+```
+
+登录成功后 `bohrium_token.txt`（0600）里的值就是新的 `BOHRIUM_TOKENS`。
+
+之后 `bohrium_daily.py` 每次运行都会自动检查并补领这项奖励（幂等，已领的静默跳过）。
+
 ## 🧩 每日任务流程
 
 ```
@@ -88,7 +109,9 @@ GET  club.bohrium.com/api/plaza/tasks          读任务列表（-1 未领 / 0 �
 
 ```
 bohrium_daily.py                  # 主脚本
+bohrium_login.py                  # 客户端渠道登录 + 领 10,000 光子
 tests/test_bohrium_daily.py       # 17 个离线单测（不访问网络）
+tests/test_bohrium_login.py       # 5 个离线单测
 requirements.txt
 CHANGELOG.md
 README.md
@@ -97,7 +120,7 @@ README.md
 ## 🧪 测试
 
 ```bash
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests -v   # 22 个
 ```
 
 ## 📝 更新日志
