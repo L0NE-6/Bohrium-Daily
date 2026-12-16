@@ -97,5 +97,14 @@ class LoginTests(unittest.TestCase):
         self.assertFalse(res["eligible"])
 
 
+class PhoneNormalizeTests(unittest.TestCase):
+    def test_strips_plus86_and_separators(self):
+        digits = "138" + "0013" + "8000"
+        self.assertEqual(digits, bl.normalize_phone("+86 " + digits))
+        self.assertEqual(digits, bl.normalize_phone("86" + digits))
+        self.assertEqual(digits, bl.normalize_phone("138 0013 8000"))
+        self.assertEqual(digits, bl.normalize_phone("138-0013-8000"))
+
+
 if __name__ == "__main__":
     unittest.main()

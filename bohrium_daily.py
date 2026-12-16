@@ -60,7 +60,7 @@ except ImportError:  # pragma: no cover
     print("缺少依赖 requests：pip install requests")
     sys.exit(1)
 
-__version__ = "1.1.1"
+__version__ = "1.1.2"
 
 WEB = "https://www.bohrium.com"
 PORTAL = "https://coding-plan.dp.tech/portal-api"
@@ -193,6 +193,8 @@ def web_headers(token: str, extra: dict | None = None) -> dict:
         "authorization": "Bearer %s" % token,
         "origin": WEB,
         "referer": WEB + "/",
+        # 少了这个头，/platform-gateway/* 会返回空结果（新手任务列表为空）—— 0.7.2 实测修复
+        "x-bohrium-platform": "web",
     }
     if extra:
         h.update(extra)

@@ -71,6 +71,17 @@ def _json(r):
         return {}
 
 
+def normalize_phone(raw: str) -> str:
+    """规范化手机号：去掉空格 / 横线 / 括号 和 +86 / 86 前缀。"""
+    import re
+    s = re.sub(r"[\s()\-]", "", str(raw or ""))
+    if s.startswith("+86"):
+        s = s[3:]
+    elif s.startswith("86") and len(s) == 13:
+        s = s[2:]
+    return s
+
+
 def login_by_phone_code(s, phone: str, code: str, channel: str = "scix-desktop") -> str:
     """手机验证码登录，返回门户 JWT（brmToken）。
 
@@ -85,7 +96,7 @@ def login_by_phone_code(s, phone: str, code: str, channel: str = "scix-desktop")
         "sceneType": 2,
         "autoRegist": True,
         "isOversea": False,
-        "phone": str(phone).strip(),
+        "phone": normalize_phone(phone),
         "phoneCode": str(code).strip(),
     }
     r = s.post(PLATFORM + "/api/account/v2/login/phone_code", json=body, timeout=25,
@@ -118,6 +129,7 @@ def claim_client_gift(s, token: str) -> dict:
                   timeout=20,
                   headers={"accept": "application/json", "cookie": "brmToken=%s" % token,
                            "authorization": "Bearer %s" % token,
+                           "x-bohrium-platform": "web",
                            "origin": WEB, "referer": WEB + "/"})
         j = _json(r)
         if r.status_code == 200 and j.get("code") == 0:
@@ -132,6 +144,7 @@ def claim_client_gift(s, token: str) -> dict:
                              "content-type": "application/json",
                              "cookie": "brmToken=%s" % token,
                              "authorization": "Bearer %s" % token,
+                             "x-bohrium-platform": "web",
                              "origin": WEB, "referer": WEB + "/"})
         j2 = _json(r2)
         out["code"] = j2.get("code")

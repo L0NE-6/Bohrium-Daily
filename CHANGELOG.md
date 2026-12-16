@@ -1,5 +1,15 @@
 # 更新日志
 
+## v1.1.2 — 2026-12-16
+
+对照 magpie-bohrium-auth 0.7.2–0.7.6 补齐两处：
+
+- **web 请求补 `X-Bohrium-Platform: web`**：`web_headers()` 之前没带这个头，
+  `/platform-gateway/*`（新手任务列表等）可能返回空结果（0.7.2 实测修复）
+- **手机号规范化**：`normalize_phone()` 去掉空格 / 横线 / 括号 和 `+86` / `86` 前缀，
+  `bohrium_login.py --phone` 传 `+86 138-0013-8000` 也能登录
+- 新增 1 个测试（23 个单测全过）
+
 ## v1.1.1 — 2026-12-16
 
 - README 重写为 WorkBuddy-Daily 风格：居中徽章头图、30 秒速览、两种部署方式（青龙 + GitHub Actions）、
