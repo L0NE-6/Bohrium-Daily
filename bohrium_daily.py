@@ -60,7 +60,7 @@ except ImportError:  # pragma: no cover
     print("缺少依赖 requests：pip install requests")
     sys.exit(1)
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 
 WEB = "https://www.bohrium.com"
 PORTAL = "https://coding-plan.dp.tech/portal-api"

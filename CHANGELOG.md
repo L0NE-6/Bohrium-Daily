@@ -1,5 +1,13 @@
 # 更新日志
 
+## v1.1.1 — 2026-12-16
+
+- README 重写为 WorkBuddy-Daily 风格：居中徽章头图、30 秒速览、两种部署方式（青龙 + GitHub Actions）、
+  登录工具、环境变量表、任务结果语义、任务清单、每日任务流程、智能特性、数据文件、报告示例、
+  目录结构、版本与发布、隐私说明、免责声明、反馈与星轨
+- 新增 `.github/workflows/bohrium.yml`：每天 08:13（北京时间）定时运行 + 手动触发
+- 新增 `.github/workflows/test.yml`：push / PR 跑离线单测（带 `github.repository` guard，fork 不误跑）
+
 ## v1.1.0 — 2026-12-16
 
 ### 新增：`bohrium_login.py` —— 解锁「下载客户端，送 10,000 光子」
