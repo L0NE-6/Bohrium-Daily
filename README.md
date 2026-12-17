@@ -251,7 +251,7 @@ GET  club.bohrium.com/api/plaza/tasks          读任务列表（-1 未领 / 0 �
 ## 📊 报告示例
 
 ```
-Bohrium Daily v1.1.0 · 账号 1 个
+Bohrium Daily v1.1.2 · 账号 1 个
 [主号] ── 账号 1 · eyJhbG…3f9a ──
 [主号]   今日任务 5/5 完成 · 到账 500 光子
 [主号]   🎁 学术写作升级赠送 +20000
@@ -276,7 +276,7 @@ Bohrium-Daily/
 ├── bohrium_login.py             # 登录工具（桌面渠道首登 + 领 10,000 光子）
 ├── tests/
 │   ├── test_bohrium_daily.py    # 17 个离线单测
-│   └── test_bohrium_login.py    # 5 个离线单测
+│   └── test_bohrium_login.py    # 6 个离线单测
 ├── requirements.txt             # 依赖（仅 requests）
 ├── .gitignore                   # 屏蔽凭据/运行数据
 ├── CHANGELOG.md                 # 更新日志
