@@ -42,7 +42,7 @@
 >
 > 📦 **单文件自包含**：青龙上传一个 `bohrium_daily.py` 即可运行，无需任何配套模块。
 >
-> ☁️ **云端部署**：除了青龙，也支持直接跑在 **GitHub Actions** 上，零服务器、定时自动执行。
+> ☁️ **云端部署**：也支持 **GitHub Actions**，但**本仓库的定时签到 workflow 默认关闭**（`disabled_manually`，避免账号凭据放 GitHub）——推荐在自己的青龙里跑。
 >
 > ⬇️ **不想用 git？** 直接到 **[Releases](https://github.com/L0NE-6/Bohrium-Daily/releases)** 下载：完整包 zip、单文件 `bohrium_daily.py` / `bohrium_login.py`——每个包都附 SHA256 校验值。
 
@@ -79,7 +79,10 @@ brmToken=eyJhbGciOi...; other=1   # 整段 Cookie
 
 ---
 
-## ☁️ 部署方式二：GitHub Actions（零服务器 · 推荐）
+## ☁️ 部署方式二：GitHub Actions（可选 · 默认关闭）
+
+> [!NOTE]
+> 本仓库的定时签到 workflow（`bohrium.yml`）已手动停用（`disabled_manually`）：账号凭据放 GitHub Secrets 有泄露风险，作者推荐用青龙执行。要用 GitHub Actions 就自行到 Actions 页 Enable。
 
 ### 第 1 步：添加 Secret
 
