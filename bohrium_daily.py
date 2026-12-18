@@ -207,7 +207,13 @@ class BohriumError(Exception):
 
 def club_task_list(s, token):
     r = s.get(CLUB + "/api/plaza/tasks", headers=club_headers(token), timeout=20)
-    if r.status_code in (401, 403):
+    if r.status_code == 403:
+        j = _json(r)
+        msg = str((j.get("error") or {}).get("msg") or j.get("msg") or "").strip()
+        err = BohriumError("社区任务暂不可用：%s" % (msg or "HTTP 403"))
+        err.unavailable = True
+        raise err
+    if r.status_code == 401:
         raise BohriumError("门户 Token 已失效")
     if r.status_code != 200:
         raise BohriumError("社区任务 HTTP %s" % r.status_code)
@@ -521,7 +527,21 @@ def save_state(state: dict) -> None:
 
 def run_tasks(s, token, log, dry_run=False):
     """每日任务：领取 → 点亮 → 回读确认。返回 (tasks, summary)。"""
-    tasks = club_task_list(s, token)
+    try:
+        tasks = club_task_list(s, token)
+    except BohriumError as e:
+        if getattr(e, "unavailable", False):
+            log("   ⚠️ " + redact(e, 120))
+            return [], {
+                "total": 0,
+                "done": 0,
+                "claimed": 0,
+                "earned": 0,
+                "left": [],
+                "notes": [],
+                "unavailable": True,
+            }
+        raise
     claimable = [t for t in tasks if t.get("status") == -1]
     if claimable and not dry_run:
         club_claim_all(s, token)

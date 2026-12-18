@@ -231,3 +231,24 @@ class QueryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CommunityOfflineTests(unittest.TestCase):
+    def test_run_tasks_403_unavailable_does_not_raise(self):
+        s = FakeSession({
+            ("GET", bd.CLUB + "/api/plaza/tasks"): FakeResponse(
+                403, {"code": 403, "error": {"msg": "「每日任务」临时下线，已暂停领取与光子发放。"}}
+            ),
+        })
+        logs = []
+        tasks, summary = bd.run_tasks(s, JWT, logs.append)
+        self.assertEqual([], tasks)
+        self.assertTrue(summary.get("unavailable"))
+        self.assertIn("临时下线", "\n".join(logs))
+
+    def test_run_tasks_401_still_raises(self):
+        s = FakeSession({
+            ("GET", bd.CLUB + "/api/plaza/tasks"): FakeResponse(401, {"code": 401}),
+        })
+        with self.assertRaises(bd.BohriumError):
+            bd.run_tasks(s, JWT, lambda m: None)
