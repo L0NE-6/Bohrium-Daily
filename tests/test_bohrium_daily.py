@@ -252,3 +252,77 @@ class CommunityOfflineTests(unittest.TestCase):
         })
         with self.assertRaises(bd.BohriumError):
             bd.run_tasks(s, JWT, lambda m: None)
+
+
+class GatewayDailyTaskTests(unittest.TestCase):
+    def test_fetch_quota_and_membership_send_bearer_and_platform(self):
+        s = FakeSession({
+            ("GET", bd.WEB + "/platform-gateway/v1/benefits/quota/info"):
+                FakeResponse(200, {"code": 0, "data": {"quotaTotal": 10}}),
+            ("GET", bd.WEB + "/platform-gateway/v1/membership/info"):
+                FakeResponse(200, {"code": 0, "data": {"level": "Plus"}}),
+        })
+        bd.fetch_quota(s, JWT)
+        bd.fetch_membership(s, JWT)
+        self.assertEqual(2, len(s.calls))
+        for _, _, kw in s.calls:
+            headers = {k.lower(): v for k, v in kw["headers"].items()}
+            self.assertEqual("Bearer " + JWT, headers.get("authorization"))
+            self.assertEqual("web", headers.get("x-bohrium-platform"))
+
+    def test_run_tasks_403_falls_back_to_gateway_daily_task(self):
+        keys = ["bohrium_science_space_web", "bohrium_literature_reading"]
+        calls = {"list": 0}
+
+        class S(FakeSession):
+            def get(self, url, **kw):
+                self.calls.append(("GET", url, kw))
+                if url.endswith("/api/plaza/tasks"):
+                    return FakeResponse(403, {"code": 403, "error": {"msg": "临时下线"}})
+                if url.endswith("/portal-api/overview"):
+                    return FakeResponse(200, {"user_id": 7, "org_id": 9})
+                return FakeResponse(404, {})
+
+            def post(self, url, **kw):
+                self.calls.append(("POST", url, kw))
+                if url.endswith("/platform-gateway/v1/daily-task/list"):
+                    calls["list"] += 1
+                    if calls["list"] == 1:
+                        return FakeResponse(200, {"code": 0, "data": {"list": _tasks(
+                            [(k, -1) for k in keys])}})
+                    if calls["list"] == 2:
+                        return FakeResponse(200, {"code": 0, "data": {"list": _tasks(
+                            [(k, 0) for k in keys])}})
+                    return FakeResponse(200, {"code": 0, "data": {"list": _tasks(
+                        [(k, 1) for k in keys])}})
+                if url.endswith("/platform-gateway/v1/daily-task/claim"):
+                    return FakeResponse(200, {"code": 0})
+                if url.endswith("/api/v1/query-events"):
+                    return FakeResponse(200, {"ok": True})
+                return FakeResponse(404, {})
+
+        s = S()
+        logs = []
+        tasks, summary = bd.run_tasks(s, JWT, logs.append)
+        self.assertEqual(2, summary["done"])
+        self.assertEqual(2, summary["claimed"])
+        self.assertEqual(200, summary["earned"])
+        claims = [c for c in s.calls if c[1].endswith("/daily-task/claim")]
+        self.assertEqual(2, len(claims))
+        self.assertEqual("bohrium-user-community", claims[0][2]["json"]["publisher"])
+        self.assertTrue(any(c[1].endswith("/api/v1/query-events") for c in s.calls))
+
+    def test_show_status_falls_back_to_gateway_list(self):
+        s = FakeSession({
+            ("GET", bd.PORTAL + "/overview"): FakeResponse(200, {"user_id": 1, "org_id": 2}),
+            ("GET", bd.WEB + "/platform-gateway/v1/benefits/quota/info"):
+                FakeResponse(200, {"code": 0, "data": {"quotaTotal": 100, "quotaAvailable": 60}}),
+            ("GET", bd.CLUB + "/api/plaza/tasks"):
+                FakeResponse(403, {"code": 403, "error": {"msg": "临时下线"}}),
+            ("POST", bd.WEB + "/platform-gateway/v1/daily-task/list"):
+                FakeResponse(200, {"code": 0, "data": {"list": [
+                    {"taskKey": "bohrium_science_space_web", "status": 1, "rewardAmount": 100}]}}),
+        })
+        logs = []
+        bd.show_status(s, JWT, logs.append)
+        self.assertIn("Web端 完成", "\n".join(logs))

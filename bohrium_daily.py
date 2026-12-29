@@ -60,13 +60,14 @@ except ImportError:  # pragma: no cover
     print("缺少依赖 requests：pip install requests")
     sys.exit(1)
 
-__version__ = "1.1.2"
+__version__ = "1.1.3"
 
 WEB = "https://www.bohrium.com"
 PORTAL = "https://coding-plan.dp.tech/portal-api"
 CLUB = "https://club.bohrium.com"
 SB_CLOUD = "https://sb-cloud.dp.tech"
 SIGMA_CHAT = WEB + "/bohrapi/v1/sigma-search/api/v1/scix/llm/chat/completions"
+TASK_PUBLISHER = "bohrium-user-community"
 
 STATE_DIR = os.environ.get("BOHRIUM_STATE_DIR") or os.path.expanduser("~/.bohrium-daily")
 TOKEN_STORE = os.path.join(STATE_DIR, "bohrium_tokens.json")
@@ -234,6 +235,36 @@ def club_claim_all(s, token):
     j = _json(r)
     if j.get("code") != 0:
         raise BohriumError(str((j.get("error") or {}).get("msg") or "社区任务领取失败"))
+    return True
+
+
+def gateway_task_list(s, token):
+    """platform-gateway 每日任务列表（社区任务下线后的新入口）。"""
+    r = s.post(WEB + "/platform-gateway/v1/daily-task/list",
+               headers=web_headers(token, {"content-type": "application/json"}),
+               json={"publisher": TASK_PUBLISHER}, timeout=20)
+    if r.status_code in (401, 403):
+        raise BohriumError("门户 Token 已失效")
+    if r.status_code != 200:
+        raise BohriumError("每日任务 HTTP %s" % r.status_code)
+    j = _json(r)
+    data = j.get("data") or {}
+    if j.get("code") != 0 or not isinstance(data.get("list"), list):
+        raise BohriumError("每日任务返回格式异常")
+    return data["list"]
+
+
+def gateway_task_claim(s, token, task_key):
+    r = s.post(WEB + "/platform-gateway/v1/daily-task/claim",
+               headers=web_headers(token, {"content-type": "application/json"}),
+               json={"publisher": TASK_PUBLISHER, "taskKey": task_key}, timeout=20)
+    if r.status_code in (401, 403):
+        raise BohriumError("门户 Token 已失效")
+    if r.status_code != 200:
+        raise BohriumError("每日任务领取 HTTP %s" % r.status_code)
+    j = _json(r)
+    if j.get("code") != 0:
+        raise BohriumError("每日任务领取失败")
     return True
 
 
@@ -453,8 +484,7 @@ def complete_invite_progress(s, token, log):
 
 def fetch_quota(s, token):
     r = s.get(WEB + "/platform-gateway/v1/benefits/quota/info",
-              headers={"accept": "application/json", "cookie": "brmToken=%s" % token,
-                       "referer": WEB + "/"}, timeout=20)
+              headers=web_headers(token), timeout=20)
     if r.status_code in (401, 403):
         raise BohriumError("门户 Token 已失效")
     j = _json(r)
@@ -466,8 +496,7 @@ def fetch_quota(s, token):
 def fetch_membership(s, token):
     try:
         r = s.get(WEB + "/platform-gateway/v1/membership/info",
-                  headers={"accept": "application/json", "cookie": "brmToken=%s" % token,
-                           "referer": WEB + "/"}, timeout=20)
+                  headers=web_headers(token), timeout=20)
         j = _json(r)
         if j.get("code") != 0:
             return None
@@ -527,11 +556,18 @@ def save_state(state: dict) -> None:
 
 def run_tasks(s, token, log, dry_run=False):
     """每日任务：领取 → 点亮 → 回读确认。返回 (tasks, summary)。"""
+    source = "club"
     try:
         tasks = club_task_list(s, token)
     except BohriumError as e:
-        if getattr(e, "unavailable", False):
-            log("   ⚠️ " + redact(e, 120))
+        if not getattr(e, "unavailable", False):
+            raise
+        log("   ⚠️ " + redact(e, 120))
+        source = "gateway"
+        try:
+            tasks = gateway_task_list(s, token)
+        except BohriumError as ge:
+            log("   ⚠️ " + redact(ge, 120))
             return [], {
                 "total": 0,
                 "done": 0,
@@ -541,11 +577,20 @@ def run_tasks(s, token, log, dry_run=False):
                 "notes": [],
                 "unavailable": True,
             }
-        raise
+
+    def reload_tasks():
+        if source == "club":
+            return club_task_list(s, token)
+        return gateway_task_list(s, token)
+
     claimable = [t for t in tasks if t.get("status") == -1]
     if claimable and not dry_run:
-        club_claim_all(s, token)
-        tasks = club_task_list(s, token)
+        if source == "club":
+            club_claim_all(s, token)
+        else:
+            for t in claimable:
+                gateway_task_claim(s, token, t.get("taskKey"))
+        tasks = reload_tasks()
     incomplete = [t for t in tasks if t.get("status") != 1]
     notes = []
     if incomplete and not dry_run:
@@ -562,10 +607,10 @@ def run_tasks(s, token, log, dry_run=False):
                 elif not ok:
                     notes.append(TASK_LABEL.get(key, key))
             time.sleep(5)
-            tasks = club_task_list(s, token)
+            tasks = reload_tasks()
             if any(t.get("status") != 1 for t in tasks):
                 time.sleep(3)
-                tasks = club_task_list(s, token)
+                tasks = reload_tasks()
         else:
             notes.append("缺少 user_id/org_id")
     done = [t for t in tasks if t.get("status") == 1]
@@ -665,7 +710,10 @@ def show_status(s, token, log, tasks=None):
         try:
             tasks = club_task_list(s, token)
         except Exception:
-            tasks = None
+            try:
+                tasks = gateway_task_list(s, token)
+            except Exception:
+                tasks = None
     if tasks is not None:
         info["tasks"] = tasks
         rows = []

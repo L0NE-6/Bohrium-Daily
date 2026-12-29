@@ -1,5 +1,12 @@
 # 更新日志
 
+## v1.1.3 — 2026-12-29
+
+- **修复**：`benefits/quota/info` 与 `membership/info` 补 `Authorization: Bearer` 与 `X-Bohrium-Platform: web` 头。平台已要求 Bearer（仅 Cookie 返回 401），原实现导致 `--query` 误报「门户 Token 已失效」、会员信息读取失败。
+- **新增**：社区每日任务（club）返回 403「每日任务临时下线」时，自动回退 `platform-gateway/v1/daily-task/list` 与 `daily-task/claim`（新的每日任务接口）；`--query` 任务状态同样回退。
+- **增强**：社区任务 403 暂停时按「暂不可用」降级，不再让整次任务流程报错。
+- **测试**：新增额度/会员请求头、gateway 每日任务回退与查询回退用例，共 28 个离线单测通过。
+
 ## v1.1.2 — 2026-12-16
 
 对照 magpie-bohrium-auth 0.7.2–0.7.6 补齐两处：

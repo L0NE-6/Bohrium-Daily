@@ -6,7 +6,7 @@
 
 **玻尔（Bohrium）每日任务 · 光子领取脚本 · 单文件自包含 · 多账号 · 自动续期**
 
-> 当前版本：**v1.1.2**（2026-12-16） · 最新更新：补 `X-Bohrium-Platform: web` 头 + 手机号规范化
+> 当前版本：**v1.1.3**（2026-12-29） · 最新更新：额度/会员接口补 Bearer 头（修复 `--query` 误报 Token 失效）+ 每日任务新接口回退
 
 🔐 JWT 自动续期 · 📋 每日 5 项社区任务 · 🎁 4 类顺带奖励 · 💰 光子/会员/邀请查询 · 📥 客户端首登 10,000 光子 · 👥 多账号 · 🐧 青龙友好 · ☁️ GitHub Actions
 
@@ -27,7 +27,7 @@
 
 | 维度 | 说明 |
 | :--- | :--- |
-| **做什么** | 自动完成玻尔社区每日任务 5 项（Web端 / 客户端 / 文献阅读 / 学术写作 / App端），顺带领取学术写作升级赠送、客户端首登赠送、新手任务、邀请进度补齐 |
+| **做什么** | 自动完成玻尔每日任务 5 项（Web端 / 客户端 / 文献阅读 / 学术写作 / App端；社区任务下线时自动改走 platform-gateway 每日任务），顺带领取学术写作升级赠送、客户端首登赠送、新手任务、邀请进度补齐 |
 | **输入** | `BOHRIUM_TOKENS`（每行一个 brmToken，支持换行 / `@` 分隔、纯 JWT / Cookie / `备注:token`） |
 | **输出** | 中文分账号报告：任务完成数、到账光子、光子余额、会员到期、邀请进度、今日任务状态 |
 | **部署** | 青龙面板、GitHub Actions、Windows / Linux 本地运行 |
@@ -193,6 +193,8 @@ python bohrium_login.py --claim
 
 流程：`GET club.bohrium.com/api/plaza/tasks` 读列表（`-1` 未领 / `0` 已领 / `1` 完成）→ 有 `-1` 先 `POST /api/plaza/tasks/claim` 一键领取 → 未完成的逐个发 `query-events` → 轮询任务列表（5s → 3s）确认 `status=1`。
 
+2026-12 起社区任务接口会返回 403「「每日任务」临时下线」，脚本自动回退 `POST platform-gateway/v1/daily-task/list`（`{"publisher":"bohrium-user-community"}`）与 `POST platform-gateway/v1/daily-task/claim`（带 `Authorization: Bearer` 与 `X-Bohrium-Platform: web`），任务字段仍是 `taskKey / status / rewardAmount`。
+
 ### 🎁 顺带奖励（每次运行自动检查 · 幂等）
 
 | 奖励 | 接口 | 说明 |
@@ -254,7 +256,7 @@ GET  club.bohrium.com/api/plaza/tasks          读任务列表（-1 未领 / 0 �
 ## 📊 报告示例
 
 ```
-Bohrium Daily v1.1.2 · 账号 1 个
+Bohrium Daily v1.1.3 · 账号 1 个
 [主号] ── 账号 1 · eyJhbG…3f9a ──
 [主号]   今日任务 5/5 完成 · 到账 500 光子
 [主号]   🎁 学术写作升级赠送 +20000
@@ -278,7 +280,7 @@ Bohrium-Daily/
 ├── bohrium_daily.py             # 主脚本（每日任务 / 奖励 / 查询）
 ├── bohrium_login.py             # 登录工具（桌面渠道首登 + 领 10,000 光子）
 ├── tests/
-│   ├── test_bohrium_daily.py    # 17 个离线单测
+│   ├── test_bohrium_daily.py    # 22 个离线单测
 │   └── test_bohrium_login.py    # 6 个离线单测
 ├── requirements.txt             # 依赖（仅 requests）
 ├── .gitignore                   # 屏蔽凭据/运行数据
@@ -291,7 +293,7 @@ Bohrium-Daily/
 
 ## 📦 版本与发布
 
-- **当前发布版**：`v1.1.2`（2026-12-16，平台头 + 手机号规范化）
+- **当前发布版**：`v1.1.3`（2026-12-29，Bearer 头修复 + 每日任务新接口回退）
 - **每次更新单独发一个 Release**：编号 `v1.0.0` → `v1.1.0` …依次递增，**历史版本保留可下载**
 - 每个 Release 都带完整包 zip、各脚本单文件、`notes.md` 与 `SHA256SUMS.txt` 校验文件
 - 下载页：<https://github.com/L0NE-6/Bohrium-Daily/releases>
